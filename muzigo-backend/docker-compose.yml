@@ -1,0 +1,95 @@
+ 
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: muzigo-mysql
+    command: --default-authentication-plugin=mysql_native_password --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: muzigo_db
+      MYSQL_USER: muzigo_user
+      MYSQL_PASSWORD: password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-prootpassword"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  redis:
+    image: redis:7
+    container_name: muzigo-redis
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+
+  minio:
+    image: minio/minio:latest
+    container_name: muzigo-minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-minioadmin}
+    command: server /data --console-address ":9001"
+    ports:
+      - "9100:9000"
+      - "9101:9001"
+    volumes:
+      - minio_data:/data
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: muzigo-mailhog
+    ports:
+      - "8025:8025"
+
+  kyc-sim:
+    image: muzigo-kyc-sim:latest
+    container_name: muzigo-kyc-sim
+    ports:
+      - "5001:5000"
+
+  backend:
+    image: muzigo-backend:latest
+    container_name: muzigo-backend
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://muzigo_user:password@mysql:3306/muzigo_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      WEASYPRINT_BASE_URL: ${WEASYPRINT_BASE_URL:-http://localhost:8088}
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8088:8000"
+    command: ["/entrypoint.sh"]
+    volumes:
+      - .:/app:delegated
+
+  worker:
+    image: muzigo-backend:latest
+    container_name: muzigo-worker
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-mysql+pymysql://muzigo_user:password@mysql:3306/muzigo_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379/0}
+      SMTP_HOST: mailhog
+      SMTP_PORT: 1025
+    depends_on:
+      redis:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    command: ["bash", "-lc", "celery -A app.celery_app.celery worker --loglevel=info"]
+
+volumes:
+  mysql_data:
+  minio_data: 
