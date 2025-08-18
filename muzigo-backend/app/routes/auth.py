@@ -3,7 +3,7 @@ from pydantic import BaseModel, EmailStr
 from sqlalchemy.orm import Session
 from datetime import datetime, timedelta, timezone
 from app.db import get_db
-from app.models import User, UserRole, RefreshSession, VerificationToken, VerifyPurpose, VerifyChannel, BusinessProfile, TruckerProfile
+from app.models import User, UserRole, RefreshSession, VerificationToken, VerifyPurpose, VerifyChannel, BusinessProfile, TruckerProfile, Address
 from app.security import hash_password, verify_password, create_access_token, create_refresh_token, decode_token
 from app.config import settings
 import hashlib
@@ -12,6 +12,18 @@ from app.tasks_verification import send_email_verification, send_sms_otp
 import secrets
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+class AddressPayload(BaseModel):
+	label: str | None = None
+	formatted: str | None = None
+	country_code: str | None = None
+	region: str | None = None
+	city: str | None = None
+	street: str | None = None
+	postal_code: str | None = None
+	latitude: float | None = None
+	longitude: float | None = None
+	place_id: str | None = None
 
 class RegisterBusinessPayload(BaseModel):
 	name: str
@@ -22,13 +34,7 @@ class RegisterBusinessPayload(BaseModel):
 	trading_name: str | None = None
 	tin_vat_number: str | None = None
 	registration_number: str | None = None
-	country: str | None = None
-	region: str | None = None
-	city: str | None = None
-	street_address: str | None = None
-	postal_code: str | None = None
-	latitude: float | None = None
-	longitude: float | None = None
+	address: AddressPayload | None = None
 	contact_person_name: str | None = None
 	contact_person_email: str | None = None
 	contact_person_phone: str | None = None
@@ -42,19 +48,20 @@ def register_business(payload: RegisterBusinessPayload, db: Session = Depends(ge
 	u = User(role=UserRole.business, name=payload.name, email=payload.email.lower(), phone=payload.phone, password_hash=hash_password(payload.password))
 	db.add(u)
 	db.flush()
+	addr_id: str | None = None
+	if payload.address:
+		ap = payload.address
+		addr = Address(label=ap.label, formatted=ap.formatted, country_code=(ap.country_code or None), region=ap.region, city=ap.city, street=ap.street, postal_code=ap.postal_code, latitude=ap.latitude, longitude=ap.longitude, place_id=ap.place_id)
+		db.add(addr)
+		db.flush()
+		addr_id = addr.id
 	bp = BusinessProfile(
 		user_id=u.id,
 		business_name=payload.business_name,
 		trading_name=payload.trading_name,
 		tin_vat_number=payload.tin_vat_number,
 		registration_number=payload.registration_number,
-		country=payload.country,
-		region=payload.region,
-		city=payload.city,
-		street_address=payload.street_address,
-		postal_code=payload.postal_code,
-		latitude=payload.latitude,
-		longitude=payload.longitude,
+		address_id=addr_id,
 		contact_person_name=payload.contact_person_name,
 		contact_person_email=payload.contact_person_email,
 		contact_person_phone=payload.contact_person_phone,
@@ -89,8 +96,7 @@ class RegisterTruckerPayload(BaseModel):
 	gender: str | None = None
 	national_id_number: str | None = None
 	passport_number: str | None = None
-	country_of_residence: str | None = None
-	address: str | None = None
+	address: AddressPayload | None = None
 	emergency_contact_name: str | None = None
 	emergency_contact_phone: str | None = None
 	driver_license_number: str | None = None
@@ -108,6 +114,13 @@ def register_trucker(payload: RegisterTruckerPayload, db: Session = Depends(get_
 	u = User(role=UserRole.trucker, name=payload.name, email=payload.email.lower(), phone=payload.phone, password_hash=hash_password(payload.password))
 	db.add(u)
 	db.flush()
+	addr_id: str | None = None
+	if payload.address:
+		ap = payload.address
+		addr = Address(label=ap.label, formatted=ap.formatted, country_code=(ap.country_code or None), region=ap.region, city=ap.city, street=ap.street, postal_code=ap.postal_code, latitude=ap.latitude, longitude=ap.longitude, place_id=ap.place_id)
+		db.add(addr)
+		db.flush()
+		addr_id = addr.id
 	tp = TruckerProfile(
 		user_id=u.id,
 		first_name=payload.first_name,
@@ -116,8 +129,7 @@ def register_trucker(payload: RegisterTruckerPayload, db: Session = Depends(get_
 		gender=payload.gender,
 		national_id_number=payload.national_id_number,
 		passport_number=payload.passport_number,
-		country_of_residence=payload.country_of_residence,
-		address=payload.address,
+		address_id=addr_id,
 		emergency_contact_name=payload.emergency_contact_name,
 		emergency_contact_phone=payload.emergency_contact_phone,
 		driver_license_number=payload.driver_license_number,

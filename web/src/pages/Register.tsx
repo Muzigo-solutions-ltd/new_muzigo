@@ -4,6 +4,19 @@ import { yupResolver } from "@hookform/resolvers/yup";
 import * as yup from "yup";
 import axios from "axios";
 
+const addressSchema = yup.object({
+	label: yup.string().optional(),
+	formatted: yup.string().optional(),
+	country_code: yup.string().length(2).optional(),
+	region: yup.string().optional(),
+	city: yup.string().optional(),
+	street: yup.string().optional(),
+	postal_code: yup.string().optional(),
+	latitude: yup.number().optional(),
+	longitude: yup.number().optional(),
+	place_id: yup.string().optional(),
+});
+
 const businessSchema = yup.object({
 	name: yup.string().required(),
 	email: yup.string().email().required(),
@@ -13,13 +26,7 @@ const businessSchema = yup.object({
 	trading_name: yup.string().optional(),
 	tin_vat_number: yup.string().optional(),
 	registration_number: yup.string().optional(),
-	country: yup.string().optional(),
-	region: yup.string().optional(),
-	city: yup.string().optional(),
-	street_address: yup.string().optional(),
-	postal_code: yup.string().optional(),
-	latitude: yup.number().optional(),
-	longitude: yup.number().optional(),
+	address: addressSchema.optional(),
 	contact_person_name: yup.string().optional(),
 	contact_person_email: yup.string().email().optional(),
 	contact_person_phone: yup.string().optional(),
@@ -37,8 +44,7 @@ const truckerSchema = yup.object({
 	gender: yup.string().optional(),
 	national_id_number: yup.string().optional(),
 	passport_number: yup.string().optional(),
-	country_of_residence: yup.string().optional(),
-	address: yup.string().optional(),
+	address: addressSchema.optional(),
 	emergency_contact_name: yup.string().optional(),
 	emergency_contact_phone: yup.string().optional(),
 	driver_license_number: yup.string().optional(),
@@ -56,6 +62,16 @@ export default function Register() {
 	const trForm = useForm({ resolver: yupResolver(truckerSchema) });
 
 	const api = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8088'}`;
+
+	const useMyLocation = async (setValue: (k: any, v: any)=>void) => {
+		if (!navigator.geolocation) { alert('Geolocation not supported'); return; }
+		navigator.geolocation.getCurrentPosition((pos)=>{
+			setValue('address.latitude', Number(pos.coords.latitude.toFixed(6)));
+			setValue('address.longitude', Number(pos.coords.longitude.toFixed(6)));
+		}, ()=>{
+			alert('Failed to get location');
+		});
+	};
 
 	const onSubmitBiz = async (v: any) => {
 		try {
@@ -97,13 +113,22 @@ export default function Register() {
 						<input className="border p-2 w-full rounded" placeholder="Trading Name" {...bizForm.register("trading_name")} />
 						<input className="border p-2 w-full rounded" placeholder="TIN / VAT Number" {...bizForm.register("tin_vat_number")} />
 						<input className="border p-2 w-full rounded" placeholder="Registration Number" {...bizForm.register("registration_number")} />
-						<input className="border p-2 w-full rounded" placeholder="Country" {...bizForm.register("country")} />
-						<input className="border p-2 w-full rounded" placeholder="Region" {...bizForm.register("region")} />
-						<input className="border p-2 w-full rounded" placeholder="City" {...bizForm.register("city")} />
-						<input className="border p-2 w-full rounded" placeholder="Street Address" {...bizForm.register("street_address")} />
-						<input className="border p-2 w-full rounded" placeholder="Postal Code" {...bizForm.register("postal_code")} />
-						<input className="border p-2 w-full rounded" placeholder="Latitude" type="number" step="0.000001" {...bizForm.register("latitude")} />
-						<input className="border p-2 w-full rounded" placeholder="Longitude" type="number" step="0.000001" {...bizForm.register("longitude")} />
+					</div>
+					<div className="p-3 border rounded space-y-2">
+						<div className="font-semibold">Business Address</div>
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+							<input className="border p-2 w-full rounded" placeholder="Country Code (e.g. RW, UG)" {...bizForm.register("address.country_code")} />
+							<input className="border p-2 w-full rounded" placeholder="Region/Province" {...bizForm.register("address.region")} />
+							<input className="border p-2 w-full rounded" placeholder="City" {...bizForm.register("address.city")} />
+							<input className="border p-2 w-full rounded" placeholder="Street" {...bizForm.register("address.street")} />
+							<input className="border p-2 w-full rounded" placeholder="Postal Code" {...bizForm.register("address.postal_code")} />
+							<input className="border p-2 w-full rounded" placeholder="Latitude" type="number" step="0.000001" {...bizForm.register("address.latitude")} />
+							<input className="border p-2 w-full rounded" placeholder="Longitude" type="number" step="0.000001" {...bizForm.register("address.longitude")} />
+							<input className="border p-2 w-full rounded" placeholder="Formatted Address" {...bizForm.register("address.formatted")} />
+						</div>
+						<button type="button" onClick={()=>useMyLocation(bizForm.setValue)} className="border px-3 py-1 rounded">Use my location</button>
+					</div>
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 						<input className="border p-2 w-full rounded" placeholder="Contact Person Name" {...bizForm.register("contact_person_name")} />
 						<input className="border p-2 w-full rounded" placeholder="Contact Person Email" {...bizForm.register("contact_person_email")} />
 						<input className="border p-2 w-full rounded" placeholder="Contact Person Phone" {...bizForm.register("contact_person_phone")} />
@@ -125,20 +150,28 @@ export default function Register() {
 						<input className="border p-2 w-full rounded" placeholder="Gender" {...trForm.register("gender")} />
 						<input className="border p-2 w-full rounded" placeholder="National ID Number" {...trForm.register("national_id_number")} />
 						<input className="border p-2 w-full rounded" placeholder="Passport Number" {...trForm.register("passport_number")} />
-						<input className="border p-2 w-full rounded" placeholder="Country of Residence" {...trForm.register("country_of_residence")} />
-						<input className="border p-2 w-full rounded" placeholder="Address" {...trForm.register("address")} />
+					</div>
+					<div className="p-3 border rounded space-y-2">
+						<div className="font-semibold">Home/Base Address</div>
+						<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+							<input className="border p-2 w-full rounded" placeholder="Country Code (e.g. RW, UG)" {...trForm.register("address.country_code")} />
+							<input className="border p-2 w-full rounded" placeholder="Region/Province" {...trForm.register("address.region")} />
+							<input className="border p-2 w-full rounded" placeholder="City" {...trForm.register("address.city")} />
+							<input className="border p-2 w-full rounded" placeholder="Street" {...trForm.register("address.street")} />
+							<input className="border p-2 w-full rounded" placeholder="Postal Code" {...trForm.register("address.postal_code")} />
+							<input className="border p-2 w-full rounded" placeholder="Latitude" type="number" step="0.000001" {...trForm.register("address.latitude")} />
+							<input className="border p-2 w-full rounded" placeholder="Longitude" type="number" step="0.000001" {...trForm.register("address.longitude")} />
+							<input className="border p-2 w-full rounded" placeholder="Formatted Address" {...trForm.register("address.formatted")} />
+						</div>
+						<button type="button" onClick={()=>useMyLocation(trForm.setValue)} className="border px-3 py-1 rounded">Use my location</button>
+					</div>
+					<div className="grid grid-cols-1 md:grid-cols-2 gap-3">
 						<input className="border p-2 w-full rounded" placeholder="Emergency Contact Name" {...trForm.register("emergency_contact_name")} />
 						<input className="border p-2 w-full rounded" placeholder="Emergency Contact Phone" {...trForm.register("emergency_contact_phone")} />
 						<input className="border p-2 w-full rounded" placeholder="Driver License Number" {...trForm.register("driver_license_number")} />
 						<input className="border p-2 w-full rounded" placeholder="Driver License Class" {...trForm.register("driver_license_class")} />
 						<input className="border p-2 w-full rounded" placeholder="Driver License Country" {...trForm.register("driver_license_country")} />
 						<input className="border p-2 w-full rounded" placeholder="Driver License Expiry" {...trForm.register("driver_license_expiry")} />
-						<input className="border p-2 w-full rounded" placeholder="Profile Photo URL" {...trForm.register("profile_photo_url")} />
-						<input className="border p-2 w-full rounded" placeholder="Years of Experience" type="number" {...trForm.register("years_experience")} />
-						<input className="border p-2 w-full rounded" placeholder="Languages (comma separated)" onBlur={(e)=>{
-							const val = e.target.value;
-							if (val) trForm.setValue('languages', val.split(',').map(s=>s.trim()).filter(Boolean));
-						}} />
 					</div>
 					<button className="bg-green-600 text-white px-4 py-2 rounded">Create Trucker Account</button>
 				</form>
