@@ -31,12 +31,13 @@ export default function TruckerKyc() {
     reader.readAsDataURL(f)
   }
 
+  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8088'
   const save = async () => {
-    await axios.post(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8088'}/kyc/trucker`, form, { withCredentials: true })
+    await axios.post(`${base}/t/kyc/draft`, form, { withCredentials: true })
     alert('Saved KYC draft')
   }
   const submit = async () => {
-    await axios.post(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:8088'}/kyc/trucker/submit`, {}, { withCredentials: true })
+    await axios.post(`${base}/t/kyc/submit`, {}, { withCredentials: true })
     alert('Submitted KYC')
   }
 
