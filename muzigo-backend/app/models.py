@@ -121,6 +121,7 @@ class FaceMatchResult(str, enum.Enum):
 
 
 class TruckerKycStatus(str, enum.Enum):
+	draft = 'draft'
 	submitted = 'submitted'
 	auto_pass = 'auto_pass'
 	auto_flag = 'auto_flag'
@@ -145,7 +146,7 @@ class TruckerKyc(Base):
 	face_match_result = Column(Enum(FaceMatchResult, name='facematchresult'), nullable=True)
 	ocr_payload = Column(JSON, nullable=True)
 	checks = Column(JSON, nullable=True)
-	status = Column(Enum(TruckerKycStatus, name='truckerkcystatus'), default=TruckerKycStatus.submitted)
+	status = Column(Enum(TruckerKycStatus, name='truckerkcystatus'), default=TruckerKycStatus.draft)
 	reviewer_id = Column(String(36), ForeignKey('users.id'), nullable=True)
 	reviewed_at = Column(DateTime(timezone=True), nullable=True)
 	review_notes = Column(Text, nullable=True)

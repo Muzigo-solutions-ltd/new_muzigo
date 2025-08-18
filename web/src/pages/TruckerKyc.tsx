@@ -3,10 +3,32 @@ import axios from 'axios'
 
 export default function TruckerKyc() {
   const [form, setForm] = useState({ id_type: 'national_id', id_number: '', id_country: '', id_expiry: '', id_front_url: '', id_back_url: '', selfie_url: '' })
+  const [status, setStatus] = useState<string>('')
   const videoRef = useRef<HTMLVideoElement>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
 
-  useEffect(()=>{ return ()=>{ stream?.getTracks().forEach(t=>t.stop()) } },[stream])
+  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8088'
+  useEffect(()=>{
+    (async ()=>{
+      try {
+        const { data } = await axios.get(`${base}/kyc/trucker`, { withCredentials: true })
+        if (data && data.status && data.status !== 'none') {
+          setStatus(data.status)
+          setForm({
+            id_type: data.id_type || 'national_id',
+            id_number: data.id_number || '',
+            id_country: data.id_country || '',
+            id_expiry: data.id_expiry || '',
+            id_front_url: data.id_front_url || '',
+            id_back_url: data.id_back_url || '',
+            selfie_url: data.selfie_url || '',
+          })
+        }
+      } catch {}
+    })()
+    return ()=>{ stream?.getTracks().forEach(t=>t.stop()) }
+  },[base, stream])
+
   const startCamera = async () => {
     const s = await navigator.mediaDevices.getUserMedia({ video: true })
     setStream(s)
@@ -31,19 +53,19 @@ export default function TruckerKyc() {
     reader.readAsDataURL(f)
   }
 
-  const base = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8088'
   const save = async () => {
-    await axios.post(`${base}/t/kyc/draft`, form, { withCredentials: true })
+    await axios.post(`${base}/kyc/trucker`, form, { withCredentials: true })
     alert('Saved KYC draft')
   }
   const submit = async () => {
-    await axios.post(`${base}/t/kyc/submit`, {}, { withCredentials: true })
+    await axios.post(`${base}/kyc/trucker/submit`, {}, { withCredentials: true })
     alert('Submitted KYC')
   }
 
   return (
     <div className="max-w-xl mx-auto space-y-3">
       <h1 className="text-2xl font-bold text-green-700">Trucker KYC</h1>
+      {status && <div className="text-sm text-gray-600">Current status: {status}</div>}
       <select className="border p-2 w-full rounded" value={form.id_type} onChange={e=>setForm({...form, id_type: e.target.value})}>
         <option value="national_id">National ID</option>
         <option value="passport">Passport</option>
